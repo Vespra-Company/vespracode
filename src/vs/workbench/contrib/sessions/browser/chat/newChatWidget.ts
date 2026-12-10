@@ -3696,7 +3696,9 @@ export class NewChatWidget extends Disposable {
 				requestContext.set(context.id, context);
 			}
 		}
-		await this._attachProjectContext(session, requestContext);
+		if (typeof this._attachProjectContext === 'function' && this.instantiationService) {
+			await this._attachProjectContext(session, requestContext);
+		}
 
 		if (this._comparisonSelection.enabled.get()) {
 			if (this._draftHost) {
