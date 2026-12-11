@@ -295,28 +295,36 @@ pub struct AgentHostArgs {
 	#[clap(long)]
 	pub foreground: bool,
 
+	/// Forward what clients offer, such as their Git credentials and SSH and
+	/// GPG agents, to the processes the agent host starts. Used by the Dev
+	/// Container launcher.
+	#[clap(long, hide = true)]
+	pub client_forwarding: bool,
+
 	/// Alias for `code tunnel`: expose remote editor and agent host access.
 	#[clap(
 		long,
 		group = "remote_host",
 		conflicts_with_all = [
 			"host", "port", "connection_token", "connection_token_file",
-			"without_connection_token", "replace", "new_instance", "foreground", "idle_timeout"
+			"without_connection_token", "replace", "new_instance", "foreground", "idle_timeout",
+			"client_forwarding"
 		]
 	)]
 	pub tunnel: bool,
-	/// Register this agent host as a GitHub environment. Runs in the foreground.
+	/// Register this agent host as a GitHub environment.
+	/// Runs in the background unless `--foreground` is passed.
 	#[clap(
 		long,
 		group = "remote_host",
 		conflicts_with_all = [
 			"host", "port", "connection_token", "connection_token_file",
-			"without_connection_token", "replace", "new_instance", "foreground", "idle_timeout",
-			"random_name", "tunnel_id", "host_token", "cluster", "tunnel_name"
+			"without_connection_token", "replace", "new_instance", "idle_timeout",
+			"random_name", "tunnel_id", "host_token", "cluster", "tunnel_name", "client_forwarding"
 		]
 	)]
 	pub github_environment: bool,
-	/// Grant access to a project directory. Repeat for multiple projects. Defaults to the current directory.
+	/// Restrict access to a project directory. Repeat for multiple projects. Defaults to all local filesystems.
 	#[clap(long, requires = "github_environment", conflicts_with = "tunnel")]
 	pub github_environment_root: Vec<PathBuf>,
 	/// Sets the machine name for the tunnel or GitHub environment.
@@ -337,7 +345,10 @@ pub struct AgentHostArgs {
 	/// away. The server only stops itself after it has had no running
 	/// agent sessions and no clients for a while, so in-progress sessions
 	/// are never cut short. Unset (the default) means unlimited: a
-	/// manually started local host never self-terminates.
+	/// manually started local host never self-terminates. When background
+	/// Automations are enabled and scheduled work is pending that the
+	/// supervisor hasn't yet restarted the server for, it waits for that work
+	/// instead of terminating.
 	#[clap(long)]
 	pub idle_timeout: Option<u64>,
 
@@ -1272,6 +1283,7 @@ mod tests {
 			let mut argv = command;
 			argv.extend([
 				"--github-environment",
+				"--foreground",
 				"--name",
 				"build-machine",
 				"--github-environment-root",
@@ -1288,11 +1300,13 @@ mod tests {
 			assert_eq!(
 				(
 					args.github_environment,
+					args.foreground,
 					args.name.as_deref(),
 					args.github_environment_root,
 					args.accept_server_license_terms
 				),
 				(
+					true,
 					true,
 					Some("build-machine"),
 					vec!["project-a".into(), "project-b".into()],
@@ -1314,13 +1328,13 @@ mod tests {
 				vec!["--without-connection-token"],
 				vec!["--replace"],
 				vec!["--new-instance"],
-				vec!["--foreground"],
 				vec!["--idle-timeout", "300"],
 				vec!["--random-name"],
 				vec!["--tunnel-id", "id"],
 				vec!["--host-token", "token"],
 				vec!["--cluster", "cluster"],
 				vec!["--tunnel-name", "name"],
+				vec!["--client-forwarding"],
 			] {
 				let mut argv = command.clone();
 				argv.push("--github-environment");
@@ -1431,6 +1445,7 @@ mod tests {
 				vec!["--new-instance"],
 				vec!["--foreground"],
 				vec!["--idle-timeout", "300"],
+				vec!["--client-forwarding"],
 			] {
 				let mut argv = command.clone();
 				argv.push("--tunnel");
@@ -1460,6 +1475,7 @@ mod tests {
 				"--foreground",
 				"--idle-timeout",
 				"300",
+				"--client-forwarding",
 			]);
 			let args = parse_agent_host_args(&argv);
 			assert_eq!(
@@ -1472,6 +1488,7 @@ mod tests {
 					args.new_instance,
 					args.foreground,
 					args.idle_timeout,
+					args.client_forwarding,
 				),
 				(
 					false,
@@ -1481,7 +1498,8 @@ mod tests {
 					true,
 					true,
 					true,
-					Some(300)
+					Some(300),
+					true
 				)
 			);
 		}
