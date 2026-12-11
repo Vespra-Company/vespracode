@@ -1069,6 +1069,9 @@ export class NewChatWidget extends Disposable {
 			}));
 		}
 		const welcomeMessage = dom.append(chatWidgetContent, dom.$('.new-session-welcome-message'));
+		const welcomeBrand = dom.append(welcomeMessage, dom.$('div.new-session-welcome-brand'));
+		welcomeBrand.textContent = localize('newSession.welcome.brand', "Vespra");
+		welcomeBrand.setAttribute('aria-hidden', 'true');
 		const welcomeMessageTitle = dom.append(welcomeMessage, dom.$('h2.new-session-welcome-message-title'));
 		this._welcomeMessageTitle = welcomeMessageTitle;
 		this._welcomePetPlatform = dom.append(welcomeMessage, dom.$('span.new-session-welcome-pet-platform', { 'aria-hidden': 'true' }));

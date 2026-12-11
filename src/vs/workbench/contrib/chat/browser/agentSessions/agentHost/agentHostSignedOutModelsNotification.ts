@@ -292,10 +292,10 @@ export class AgentHostSignedOutModelsNotificationContribution extends Disposable
 			severity: ChatInputNotificationSeverity.Info,
 			message: missingPermissions
 				? localize('agentHost.missingPermissions.message', "GitHub Copilot needs additional permissions.")
-				: localize('agentHost.signedOutModels.message', "Choose how you want to use Copilot."),
+				: localize('agentHost.signedOutModels.message', "Connect a model to get started."),
 			description: missingPermissions
 				? localize('agentHost.missingPermissions.description', "Your GitHub sign-in doesn't grant the access Copilot requires. Sign in again to continue.")
-				: localize('agentHost.signedOutModels.description', "Sign in to use GitHub Copilot models, or add a model with your own API key."),
+				: localize('agentHost.signedOutModels.description', "Sign in with GitHub Copilot, or add a model with your own API key."),
 			actions: missingPermissions ? [signInAction] : [
 				{
 					kind: ChatInputNotificationActionKind.Command,
