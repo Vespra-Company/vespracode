@@ -105,7 +105,7 @@ function main(): void {
 		for (const dbFile of dbFiles) {
 			const relPath = path.relative(rootDir, dbFile).replaceAll('\\', '/');
 			const stat = fs.statSync(dbFile);
-			const tableRows = querySqliteJson(dbFile, "SELECT name, sql FROM sqlite_master WHERE type='table' ORDER BY name;");
+			const tableRows = querySqliteJson(dbFile, 'SELECT name, sql FROM sqlite_master WHERE type=\'table\' ORDER BY name;');
 			const tables = tableRows.map(r => String(r.name ?? ''));
 
 			if (tables.includes('ItemTable')) {
