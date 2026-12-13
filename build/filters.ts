@@ -104,7 +104,6 @@ export const indentationFilter = Object.freeze<string[]>([
 	'!build/darwin/patch-dmg.py',
 	'!build/npm/patches/*.patch',
 	'!scripts/agent-host-protocol.patch',
-	'!scripts/reveng/*.patch',
 	'!product.overrides.json',
 	'!src/vs/platform/endpoint/common/licenseAgreement.ts',
 
@@ -204,7 +203,6 @@ export const copyrightFilter = Object.freeze<string[]>([
 	'!**/*.tiff',
 	'!**/*.provisionprofile',
 	'!**/*.toml',
-	'!scripts/reveng/*.patch',
 	'!**/Cargo.lock',
 	'!build/**/*.init',
 	'!build/darwin/patch-dmg.py',

@@ -8,12 +8,12 @@
 - Build: `NODE_OPTIONS='--max-old-space-size=8192' pnpm run compile` (or `pnpm run compile-client` + `pnpm run compile-copilot`).
 - Launch Editor Workbench: `./scripts/code.sh <folder>` (or `.claude/skills/launch/scripts/launch.sh -- <folder>`).
 - Launch Vespra Agents Window: `./scripts/code.sh --agents` (opens by default when launched with no folder).
-- Interactive Codegraph CLI (generate once with `node --experimental-strip-types scripts/reveng/extract-codegraph.mts`):
-  - `node --experimental-strip-types scripts/reveng/query-codegraph.mts summary`
-  - `node --experimental-strip-types scripts/reveng/query-codegraph.mts service <IServiceName>`
-  - `node --experimental-strip-types scripts/reveng/query-codegraph.mts dependents <IServiceOrPath>`
-  - `node --experimental-strip-types scripts/reveng/query-codegraph.mts slice <featureOrContrib>`
-  - `node --experimental-strip-types scripts/reveng/query-codegraph.mts ipc [filter]`
+- Interactive Codegraph CLI (`node --experimental-strip-types scripts/reveng/extract-codegraph.mts` builds the graph):
+- Query summary: `node --experimental-strip-types scripts/reveng/query-codegraph.mts summary`
+- Query DI service: `node --experimental-strip-types scripts/reveng/query-codegraph.mts service <IServiceName>`
+- Query blast radius: `node --experimental-strip-types scripts/reveng/query-codegraph.mts dependents <IServiceOrPath>`
+- Query feature slice: `node --experimental-strip-types scripts/reveng/query-codegraph.mts slice <featureOrContrib>`
+- Query IPC/RPC/AHP: `node --experimental-strip-types scripts/reveng/query-codegraph.mts ipc [filter]`
 
 ## Onboarding & Governance
 
