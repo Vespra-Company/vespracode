@@ -1,0 +1,335 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+diff --git a/src/vs/base/parts/ipc/common/ipc.ts b/src/vs/base/parts/ipc/common/ipc.ts
+index be960b7058c..4117e2e6cc3 100644
+--- a/src/vs/base/parts/ipc/common/ipc.ts
++++ b/src/vs/base/parts/ipc/common/ipc.ts
+@@ -331,0 +332,54 @@ interface PendingRequest {
++const _revengIpcTrace = (() => {
++	const g = globalThis as {
++		process?: {
++			pid?: number;
++			type?: string;
++			argv?: string[];
++			env?: Record<string, string | undefined>;
++			getBuiltinModule?: (id: string) => { appendFileSync: (p: string, d: string) => void; mkdirSync: (p: string, o: { recursive: boolean }) => void } | undefined;
++		};
++	};
++	const proc = g.process;
++	if (!proc || proc.env?.VSCODE_REVENG_TRACE !== '1' || typeof proc.getBuiltinModule !== 'function') {
++		return null;
++	}
++	const nodeFs = proc.getBuiltinModule('node:fs');
++	if (!nodeFs) {
++		return null;
++	}
++	const dumpDir = proc.env.VSCODE_REVENG_DUMP_DIR || `${proc.env.VSCODE_CWD || '/agent/repos/vespracode'}/.reveng-dumps`;
++	const outPath = `${dumpDir}/ipc/electron-ipc.ndjson`;
++	const argvJoined = (proc.argv ?? []).join(' ');
++	let processRole = proc.type || 'node';
++	if (proc.type === 'browser') {
++		processRole = 'electron-main';
++	} else if (argvJoined.includes('sharedProcessMain')) {
++		processRole = 'sharedProcess';
++	} else if (argvJoined.includes('ptyHostMain')) {
++		processRole = 'ptyHost';
++	} else if (argvJoined.includes('agentHostMain')) {
++		processRole = 'agentHost';
++	} else if (argvJoined.includes('extensionHostProcess')) {
++		processRole = 'extHost';
++	} else if (argvJoined.includes('watcherMain')) {
++		processRole = 'fileWatcher';
++	}
++	let dirReady = false;
++	return (direction: 'in' | 'out', kind: string, channel: string, command: string, arg: unknown) => {
++		try {
++			if (!dirReady) {
++				nodeFs.mkdirSync(`${dumpDir}/ipc`, { recursive: true });
++				dirReady = true;
++			}
++			const argKeys = (arg && typeof arg === 'object' && !Array.isArray(arg))
++				? Object.keys(arg as Record<string, unknown>).slice(0, 8)
++				: Array.isArray(arg)
++					? [`len:${arg.length}`]
++					: [typeof arg];
++			nodeFs.appendFileSync(outPath, `${JSON.stringify({ ts: Date.now(), pid: proc.pid ?? 0, process: processRole, direction, kind, channel, command, argKeys })}\n`);
++		} catch {
++			// Ignore trace write errors
++		}
++	};
++})();
++
+@@ -401,0 +456 @@ export class ChannelServer<TContext = string> implements IChannelServer<TContext
++				_revengIpcTrace?.('in', 'Promise', header[2], header[3], body);
+@@ -404,0 +460 @@ export class ChannelServer<TContext = string> implements IChannelServer<TContext
++				_revengIpcTrace?.('in', 'EventListen', header[2], header[3], body);
+@@ -717,0 +774 @@ export class ChannelClient implements IChannelClient, IDisposable {
++				_revengIpcTrace?.('out', request.type === RequestType.Promise ? 'Promise' : 'EventListen', request.channelName, request.name, request.arg);
+diff --git a/src/vs/platform/agentHost/node/protocolServerHandler.ts b/src/vs/platform/agentHost/node/protocolServerHandler.ts
+index f57b63ea7f4..82bfb7443e8 100644
+--- a/src/vs/platform/agentHost/node/protocolServerHandler.ts
++++ b/src/vs/platform/agentHost/node/protocolServerHandler.ts
+@@ -929,0 +930,20 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
++			if (process.env.VSCODE_REVENG_TRACE === '1') {
++				try {
++					const nodeFs = process.getBuiltinModule?.('node:fs');
++					const dumpDir = process.env.VSCODE_REVENG_DUMP_DIR || `${process.env.VSCODE_CWD || '/agent/repos/vespracode'}/.reveng-dumps`;
++					if (nodeFs) {
++						nodeFs.mkdirSync(`${dumpDir}/ipc`, { recursive: true });
++						const m = msg as unknown as Record<string, unknown>;
++						nodeFs.appendFileSync(`${dumpDir}/ipc/agenthost-ahp.ndjson`, `${JSON.stringify({
++							ts: Date.now(),
++							pid: process.pid,
++							direction: 'Client->AgentHost',
++							id: m.id ?? null,
++							method: m.method ?? null,
++							paramKeys: (m.params && typeof m.params === 'object') ? Object.keys(m.params as Record<string, unknown>).slice(0, 10) : [],
++						})}\n`);
++					}
++				} catch {
++					// Ignore trace error
++				}
++			}
+@@ -5205,0 +5226,15 @@ export class ProtocolServerHandler extends Disposable implements IAgentHostClien
++				if (process.env.VSCODE_REVENG_TRACE === '1') {
++					try {
++						const nodeFs = process.getBuiltinModule?.('node:fs');
++						const dumpDir = process.env.VSCODE_REVENG_DUMP_DIR || `${process.env.VSCODE_CWD || '/agent/repos/vespracode'}/.reveng-dumps`;
++						nodeFs?.appendFileSync(`${dumpDir}/ipc/agenthost-ahp.ndjson`, `${JSON.stringify({
++							ts: Date.now(),
++							pid: process.pid,
++							direction: 'AgentHost->Client',
++							method: type,
++							paramKeys: Object.keys(params).slice(0, 10),
++						})}\n`);
++					} catch {
++						// Ignore trace error
++					}
++				}
+diff --git a/src/vs/platform/protocol/electron-main/protocolMainService.ts b/src/vs/platform/protocol/electron-main/protocolMainService.ts
+index 1061f663322..366662d389e 100644
+--- a/src/vs/platform/protocol/electron-main/protocolMainService.ts
++++ b/src/vs/platform/protocol/electron-main/protocolMainService.ts
+@@ -55,0 +56,32 @@ export class ProtocolMainService extends Disposable implements IProtocolMainServ
++		if (process.env.VSCODE_REVENG_TRACE === '1') {
++			const nodeFs = process.getBuiltinModule?.('node:fs/promises');
++			const mimeMap: Record<string, string> = { '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ttf': 'font/ttf', '.woff': 'font/woff', '.woff2': 'font/woff2' };
++			if (nodeFs) {
++				defaultSession.protocol.handle(Schemas.vscodeFileResource, async request => {
++					let resolved: Electron.FilePathWithHeaders | { error: number } | undefined;
++					this.handleResourceRequest(request, r => { resolved = r; });
++					if (!resolved || 'error' in resolved) {
++						return Response.error();
++					}
++					try {
++						const buf = await nodeFs.readFile(resolved.path);
++						const ext = extname(resolved.path).toLowerCase();
++						const h = new Headers(resolved.headers ?? {});
++						if (mimeMap[ext] && !h.has('Content-Type')) {
++							h.set('Content-Type', mimeMap[ext]);
++						}
++						h.delete('Cache-Control');
++						return new Response(buf, { status: 200, headers: h });
++					} catch {
++						return new Response('Not found', { status: 404 });
++					}
++				});
++				defaultSession.protocol.handle(Schemas.file, request => this.handleFileRequest(request));
++				this._register(toDisposable(() => {
++					defaultSession.protocol.unhandle(Schemas.vscodeFileResource);
++					defaultSession.protocol.unhandle(Schemas.file);
++				}));
++				return;
++			}
++		}
++
+diff --git a/src/vs/sessions/browser/workbench.ts b/src/vs/sessions/browser/workbench.ts
+index 8e88cdc82b2..72f6d9abaaa 100644
+--- a/src/vs/sessions/browser/workbench.ts
++++ b/src/vs/sessions/browser/workbench.ts
+@@ -70,0 +71,6 @@ import { EDITOR_PART_DEFAULT_WIDTH, EDITOR_PART_MINIMUM_WIDTH } from '../../work
++import { env } from '../../base/common/process.js';
++import { URI } from '../../base/common/uri.js';
++import { VSBuffer } from '../../base/common/buffer.js';
++import { IFileService } from '../../platform/files/common/files.js';
++import { MenuRegistry } from '../../platform/actions/common/actions.js';
++import { KeybindingsRegistry } from '../../platform/keybinding/common/keybindingsRegistry.js';
+@@ -730,0 +737,53 @@ export abstract class Workbench extends Disposable implements IAgentWorkbenchLay
++
++				if (env.VSCODE_REVENG_TRACE === '1') {
++					const fileService = accessor.get(IFileService);
++					const dumpDir = env.VSCODE_REVENG_DUMP_DIR || `${env.VSCODE_CWD || '/agent/repos/vespracode'}/.reveng-dumps`;
++					const exportAgentsRegistries = async () => {
++						const diServices = getSingletonServiceDescriptors().map(([id, desc]) => ({
++							serviceId: id.toString(),
++							ctorName: desc.ctor?.name || 'Anonymous',
++							supportsDelayedInstantiation: Boolean(desc.supportsDelayedInstantiation),
++						}));
++						const commands = Array.from(CommandsRegistry.getCommands().entries()).map(([id, cmd]) => ({
++							id,
++							hasMetadata: Boolean(cmd.metadata),
++							description: typeof cmd.metadata?.description === 'string' ? cmd.metadata.description : null,
++						}));
++						const rawMenuMap = (MenuRegistry as unknown as { _menuItems?: Map<{ id: string }, Iterable<Record<string, unknown>>> })._menuItems;
++						const menus: Array<Record<string, unknown>> = [];
++						if (rawMenuMap) {
++							for (const [menuId, list] of rawMenuMap.entries()) {
++								const items: Array<Record<string, unknown>> = [];
++								for (const item of list) {
++									const cmdObj = item.command as Record<string, unknown> | undefined;
++									items.push({
++										group: item.group ?? null,
++										order: item.order ?? null,
++										when: (item.when as { serialize?: () => string } | undefined)?.serialize?.() ?? null,
++										commandId: cmdObj?.id ?? null,
++										title: typeof cmdObj?.title === 'string' ? cmdObj.title : (cmdObj?.title as { value?: string } | undefined)?.value ?? null,
++										submenu: (item.submenu as { id?: string } | undefined)?.id ?? null,
++									});
++								}
++								menus.push({ menuId: menuId.id, count: items.length, items });
++							}
++						}
++						const keybindings = KeybindingsRegistry.getDefaultKeybindings().map(kb => ({
++							command: kb.command,
++							weight1: kb.weight1,
++							weight2: kb.weight2,
++							when: kb.when?.serialize() ?? null,
++							extensionId: kb.extensionId ?? null,
++							isBuiltinExtension: kb.isBuiltinExtension ?? null,
++						}));
++						await Promise.all([
++							fileService.writeFile(URI.file(`${dumpDir}/runtime/agents-di-services.json`), VSBuffer.fromString(JSON.stringify(diServices, null, 2))),
++							fileService.writeFile(URI.file(`${dumpDir}/runtime/agents-commands.json`), VSBuffer.fromString(JSON.stringify(commands, null, 2))),
++							fileService.writeFile(URI.file(`${dumpDir}/runtime/agents-menus.json`), VSBuffer.fromString(JSON.stringify(menus, null, 2))),
++							fileService.writeFile(URI.file(`${dumpDir}/runtime/agents-keybindings.json`), VSBuffer.fromString(JSON.stringify(keybindings, null, 2))),
++						]);
++						return { diServices: diServices.length, commands: commands.length, menus: menus.length, keybindings: keybindings.length };
++					};
++					(mainWindow as unknown as Record<string, unknown>).__vespraRevengExport = exportAgentsRegistries;
++					lifecycleService.when(LifecyclePhase.Restored).then(() => setTimeout(() => { void exportAgentsRegistries(); }, 2000));
++				}
+diff --git a/src/vs/workbench/browser/workbench.ts b/src/vs/workbench/browser/workbench.ts
+index c806624875a..5c79c62a319 100644
+--- a/src/vs/workbench/browser/workbench.ts
++++ b/src/vs/workbench/browser/workbench.ts
+@@ -51,0 +52,7 @@ import { EditorMarkdownCodeBlockRenderer } from '../../editor/browser/widget/mar
++import { env } from '../../base/common/process.js';
++import { URI } from '../../base/common/uri.js';
++import { VSBuffer } from '../../base/common/buffer.js';
++import { IFileService } from '../../platform/files/common/files.js';
++import { CommandsRegistry } from '../../platform/commands/common/commands.js';
++import { MenuRegistry } from '../../platform/actions/common/actions.js';
++import { KeybindingsRegistry } from '../../platform/keybinding/common/keybindingsRegistry.js';
+@@ -161,0 +169,53 @@ export class Workbench extends Layout {
++
++				if (env.VSCODE_REVENG_TRACE === '1') {
++					const fileService = accessor.get(IFileService);
++					const dumpDir = env.VSCODE_REVENG_DUMP_DIR || `${env.VSCODE_CWD || '/agent/repos/vespracode'}/.reveng-dumps`;
++					const exportRegistries = async () => {
++						const diServices = getSingletonServiceDescriptors().map(([id, desc]) => ({
++							serviceId: id.toString(),
++							ctorName: desc.ctor?.name || 'Anonymous',
++							supportsDelayedInstantiation: Boolean(desc.supportsDelayedInstantiation),
++						}));
++						const commands = Array.from(CommandsRegistry.getCommands().entries()).map(([id, cmd]) => ({
++							id,
++							hasMetadata: Boolean(cmd.metadata),
++							description: typeof cmd.metadata?.description === 'string' ? cmd.metadata.description : null,
++						}));
++						const rawMenuMap = (MenuRegistry as unknown as { _menuItems?: Map<{ id: string }, Iterable<Record<string, unknown>>> })._menuItems;
++						const menus: Array<Record<string, unknown>> = [];
++						if (rawMenuMap) {
++							for (const [menuId, list] of rawMenuMap.entries()) {
++								const items: Array<Record<string, unknown>> = [];
++								for (const item of list) {
++									const cmdObj = item.command as Record<string, unknown> | undefined;
++									items.push({
++										group: item.group ?? null,
++										order: item.order ?? null,
++										when: (item.when as { serialize?: () => string } | undefined)?.serialize?.() ?? null,
++										commandId: cmdObj?.id ?? null,
++										title: typeof cmdObj?.title === 'string' ? cmdObj.title : (cmdObj?.title as { value?: string } | undefined)?.value ?? null,
++										submenu: (item.submenu as { id?: string } | undefined)?.id ?? null,
++									});
++								}
++								menus.push({ menuId: menuId.id, count: items.length, items });
++							}
++						}
++						const keybindings = KeybindingsRegistry.getDefaultKeybindings().map(kb => ({
++							command: kb.command,
++							weight1: kb.weight1,
++							weight2: kb.weight2,
++							when: kb.when?.serialize() ?? null,
++							extensionId: kb.extensionId ?? null,
++							isBuiltinExtension: kb.isBuiltinExtension ?? null,
++						}));
++						await Promise.all([
++							fileService.writeFile(URI.file(`${dumpDir}/runtime/di-services.json`), VSBuffer.fromString(JSON.stringify(diServices, null, 2))),
++							fileService.writeFile(URI.file(`${dumpDir}/runtime/commands.json`), VSBuffer.fromString(JSON.stringify(commands, null, 2))),
++							fileService.writeFile(URI.file(`${dumpDir}/runtime/menus.json`), VSBuffer.fromString(JSON.stringify(menus, null, 2))),
++							fileService.writeFile(URI.file(`${dumpDir}/runtime/keybindings.json`), VSBuffer.fromString(JSON.stringify(keybindings, null, 2))),
++						]);
++						return { diServices: diServices.length, commands: commands.length, menus: menus.length, keybindings: keybindings.length };
++					};
++					(mainWindow as unknown as Record<string, unknown>).__vespraRevengExport = exportRegistries;
++					lifecycleService.when(LifecyclePhase.Restored).then(() => setTimeout(() => { void exportRegistries(); }, 2000));
++				}
+diff --git a/src/vs/workbench/services/extensions/common/rpcProtocol.ts b/src/vs/workbench/services/extensions/common/rpcProtocol.ts
+index ebb1a9cb1e6..e8f61cba411 100644
+--- a/src/vs/workbench/services/extensions/common/rpcProtocol.ts
++++ b/src/vs/workbench/services/extensions/common/rpcProtocol.ts
+@@ -31,0 +32,47 @@ function safeStringify(obj: any, replacer: JSONStringifyReplacer | null): string
++const _revengRpcTrace = (() => {
++	const g = globalThis as {
++		process?: {
++			pid?: number;
++			env?: Record<string, string | undefined>;
++			getBuiltinModule?: (id: string) => { appendFileSync: (p: string, d: string) => void; mkdirSync: (p: string, o: { recursive: boolean }) => void } | undefined;
++		};
++	};
++	const proc = g.process;
++	if (!proc || proc.env?.VSCODE_REVENG_TRACE !== '1' || typeof proc.getBuiltinModule !== 'function') {
++		return null;
++	}
++	const nodeFs = proc.getBuiltinModule('node:fs');
++	if (!nodeFs) {
++		return null;
++	}
++	const dumpDir = proc.env.VSCODE_REVENG_DUMP_DIR || `${proc.env.VSCODE_CWD || '/agent/repos/vespracode'}/.reveng-dumps`;
++	const outPath = `${dumpDir}/ipc/exthost-rpc.ndjson`;
++	let dirReady = false;
++	return (direction: string, rpcId: number, proxyName: string, method: string, args: unknown[]) => {
++		try {
++			if (!dirReady) {
++				nodeFs.mkdirSync(`${dumpDir}/ipc`, { recursive: true });
++				dirReady = true;
++			}
++			const argsPreview = args.slice(0, 4).map(a => {
++				if (a === null || a === undefined) {
++					return String(a);
++				}
++				if (typeof a === 'string') {
++					return a.slice(0, 60);
++				}
++				if (typeof a === 'number' || typeof a === 'boolean') {
++					return String(a);
++				}
++				if (Array.isArray(a)) {
++					return `Array(${a.length})`;
++				}
++				return `Object(${Object.keys(a as Record<string, unknown>).slice(0, 5).join(',')})`;
++			});
++			nodeFs.appendFileSync(outPath, `${JSON.stringify({ ts: Date.now(), pid: proc.pid ?? 0, direction, rpcId, proxyName, method, argsCount: args.length, argsPreview })}\n`);
++		} catch {
++			// Ignore trace errors
++		}
++	};
++})();
++
+@@ -358,0 +406 @@ export class RPCProtocol extends Disposable implements IRPCProtocol {
++		_revengRpcTrace?.('MainThread->ExtHost', rpcId, getStringIdentifierForProxy(rpcId), method, args);
+@@ -475,0 +524 @@ export class RPCProtocol extends Disposable implements IRPCProtocol {
++		_revengRpcTrace?.('ExtHost->MainThread', rpcId, getStringIdentifierForProxy(rpcId), methodName, args);

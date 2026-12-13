@@ -1,0 +1,46 @@
+# Vespra Code (Code - OSS 1.150.0 Fork)
+
+> Agent-first desktop, remote server, and web IDE built on Code - OSS `1.150.0` with out-of-process multi-provider AI orchestration (`Agent Host` speaking AHP `v1.2.0`), a dedicated `Agents Window` (`src/vs/sessions`), `Vespra Projects` (Relay Contexts), permanent `Vespra Relay` themes, OpenVSX extension marketplace, and Microsoft telemetry disabled.
+
+## Quick Orientation for AI Agents & Engineers
+
+- Toolchain: Node `24.22.3` (`.nvmrc`) + `pnpm@12.16.0` via Corepack (`package.json`). Never run `npm install` in the repository root.
+- Build: `NODE_OPTIONS='--max-old-space-size=8192' pnpm run compile` (or `pnpm run compile-client` + `pnpm run compile-copilot`).
+- Launch Editor Workbench: `./scripts/code.sh <folder>` (or `.claude/skills/launch/scripts/launch.sh -- <folder>`).
+- Launch Vespra Agents Window: `./scripts/code.sh --agents` (opens by default when launched with no folder).
+- Interactive Codegraph CLI (`node --experimental-strip-types scripts/reveng/extract-codegraph.mts` builds the graph):
+- Query summary: `node --experimental-strip-types scripts/reveng/query-codegraph.mts summary`
+- Query DI service: `node --experimental-strip-types scripts/reveng/query-codegraph.mts service <IServiceName>`
+- Query blast radius: `node --experimental-strip-types scripts/reveng/query-codegraph.mts dependents <IServiceOrPath>`
+- Query feature slice: `node --experimental-strip-types scripts/reveng/query-codegraph.mts slice <featureOrContrib>`
+- Query IPC/RPC/AHP: `node --experimental-strip-types scripts/reveng/query-codegraph.mts ipc [filter]`
+
+## Onboarding & Governance
+
+- [AGENTS.md](AGENTS.md): Root entry instructions and Cloud Agent Node/pnpm/swap setup.
+- [docs/vespra/AGENT_ONBOARDING.md](docs/vespra/AGENT_ONBOARDING.md): Vespra fork rules, build/test workflow, and architectural guardrails.
+- [docs/vespra/ARCHITECTURE_BLUEPRINT.md](docs/vespra/ARCHITECTURE_BLUEPRINT.md): High-level Vespra architecture blueprint and ADRs.
+- [.github/copilot-instructions.md](.github/copilot-instructions.md): Authoritative TypeScript, `Disposable`, `IObservable`, and `CancellationToken` coding standards.
+
+## Reverse-Engineering & Deep Architectural Reference (`docs/vespra/reveng/`)
+
+- [docs/vespra/reveng/MASTER_ARCHITECTURE.md](docs/vespra/reveng/MASTER_ARCHITECTURE.md): Master 7-layer, 7+ process topology, Top 56 core DI services table, Embedded UI seam, Detached Frontend seam, and Vespra fork deconstruction plan.
+- [docs/vespra/reveng/00-tooling-and-playbook-audit.md](docs/vespra/reveng/00-tooling-and-playbook-audit.md): Tooling verification (`madge`, `webcrack`, `hexvero`, skills) and 1.150.0 structural adaptations.
+- [docs/vespra/reveng/00-vespra-fork-delta.md](docs/vespra/reveng/00-vespra-fork-delta.md): Exact `272`-file (`+11,166/-329`) fork delta vs upstream `1.150.0`, conflict hotspots, telemetry/endpoint/license audit.
+- [docs/vespra/reveng/01-layer-rules.md](docs/vespra/reveng/01-layer-rules.md): Vertical (`base`, `platform`, `editor`, `workbench`, `sessions`, `code`, `server`) & horizontal (`common`, `browser`, `worker`, `node`, `electron-*`) layer rules and verified AST edge matrix.
+- [docs/vespra/reveng/02-runtime-registries.md](docs/vespra/reveng/02-runtime-registries.md): Live runtime DI singletons (`572` Workbench vs `585` Agents), commands (`3,392` vs `3,210`), menus, and keybindings.
+- [docs/vespra/reveng/03-ipc-and-rpc-topology.md](docs/vespra/reveng/03-ipc-and-rpc-topology.md): Cross-process VQL Channel IPC, Extension Host `RPCProtocol`, and Agent Host `AHP v1.2.0` wire analysis (`13,189` live frames).
+- [docs/vespra/reveng/04-storage-schema.md](docs/vespra/reveng/04-storage-schema.md): SQLite `state.vscdb`, `agent-host.db` (14 tables), `session.db` (14 tables), and `sessions.projects.relayContexts` schema map.
+- [docs/vespra/reveng/05-builtin-extensions.md](docs/vespra/reveng/05-builtin-extensions.md): `97` built-in extensions, `192` proposed APIs, `theme-vespra-relay`, and OpenVSX `.vsix` install pipeline.
+
+## Layer-by-Layer Citation-Backed Wiki (`docs/vespra/reveng/wiki/`)
+
+- [docs/vespra/reveng/wiki/01-base.md](docs/vespra/reveng/wiki/01-base.md): `src/vs/base` primitives, `Disposable`, `Event`, `IObservable`, `parts/ipc`, `parts/sandbox`, `parts/storage`, UI widgets.
+- [docs/vespra/reveng/wiki/02-platform.md](docs/vespra/reveng/wiki/02-platform.md): `src/vs/platform` DI engine, registries, storage, files, profiles (`builtin/agents`), secrets (`--password-store=basic`), telemetry kill-switch.
+- [docs/vespra/reveng/wiki/03-editor.md](docs/vespra/reveng/wiki/03-editor.md): `src/vs/editor` Monaco core, `PieceTreeTextBuffer`, `NativeEditContext`, TextMate/Tree-sitter, diff engine, workers.
+- [docs/vespra/reveng/wiki/04-workbench.md](docs/vespra/reveng/wiki/04-workbench.md): `src/vs/workbench` startup lifecycle, layout `Parts`, services, and `107` `contrib/*` features (`chat`, `mcp`, `terminal`, `scm`).
+- [docs/vespra/reveng/wiki/05-sessions-and-projects.md](docs/vespra/reveng/wiki/05-sessions-and-projects.md): `src/vs/sessions` Agents Window, Vespra first-paint branding, and `Vespra Projects` (Relay Contexts) deep dive.
+- [docs/vespra/reveng/wiki/06-agent-host.md](docs/vespra/reveng/wiki/06-agent-host.md): `src/vs/platform/agentHost` utility process, AHP `v1.2.0` channels, Copilot/Claude/Codex/BYOK `IAgent` harnesses, worktrees, checkpoints, SQLite.
+- [docs/vespra/reveng/wiki/07-code-and-shared-process.md](docs/vespra/reveng/wiki/07-code-and-shared-process.md): `src/vs/code` Electron main bootstrap, CLI, `sharedProcess`, `ptyHost`, and `fileWatcher` utility processes.
+- [docs/vespra/reveng/wiki/08-server.md](docs/vespra/reveng/wiki/08-server.md): `src/vs/server` Remote Extension Host server, WebSocket multiplexer, `agentHostProxy`, and detached frontend seams.
+- [docs/vespra/reveng/wiki/09-extensions-and-openvsx.md](docs/vespra/reveng/wiki/09-extensions-and-openvsx.md): Extension Host `RPCProtocol`, `vscode` API factory, built-in extensions, `theme-vespra-relay`, and OpenVSX pipeline.
