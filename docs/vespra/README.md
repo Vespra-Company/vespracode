@@ -10,5 +10,6 @@ Everything specific to the Vespra Code fork lives here. Upstream Code OSS docume
 | [discussions/](discussions/README.md) | Dated working notes, Q&A, research. Indexed in its README |
 | [features/](features/README.md) | Roadmap tracker: `ideas.md` -> `planned.md` -> `implemented.md` |
 | [handoffs/](handoffs/2026-11-13-projects-cursor-project.md) | Active Cursor Cloud Project handoffs (Vespra Projects / Relay Contexts) |
+| [PHASE_1_SPEC.md](PHASE_1_SPEC.md) | Platform Phase 1 spec. Research notes live in [docs/research](../research/vespra-missing-picks.md); the later picks note supersedes earlier defaults where they disagree |
 
 Conventions in one paragraph: one dated file per discussion topic with a `Status:` line; move feature entries forward between the three lists instead of duplicating them; when something in the fork delta changes, update the blueprint table and `features/implemented.md` in the same PR; never commit generated folders, secrets, or installed tools.
