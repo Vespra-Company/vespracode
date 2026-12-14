@@ -2,7 +2,7 @@
   "name": "theme-vespra-relay",
   "displayName": "Vespra Relay",
   "description": "Vespra Relay color, file, and product icon themes — the permanent product chrome for Vespra Code.",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "publisher": "vespra",
   "license": "MIT",
   "engines": {
@@ -14,6 +14,7 @@
   "keywords": [
     "vespra",
     "relay",
+    "simple",
     "theme",
     "icons",
     "agents"
@@ -38,6 +39,18 @@
         "label": "Vespra Relay Contrast",
         "uiTheme": "hc-black",
         "path": "./themes/relay-contrast-color-theme.json"
+      },
+      {
+        "id": "Vespra Simple Dark",
+        "label": "Vespra Simple Dark",
+        "uiTheme": "vs-dark",
+        "path": "./themes/simple-dark-color-theme.json"
+      },
+      {
+        "id": "Vespra Simple Light",
+        "label": "Vespra Simple Light",
+        "uiTheme": "vs",
+        "path": "./themes/simple-light-color-theme.json"
       }
     ],
     "iconThemes": [
